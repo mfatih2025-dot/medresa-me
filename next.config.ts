@@ -10,7 +10,11 @@ const nextConfig: NextConfig = {
   // A 404 for addresses outside every route (the root layout is per locale: app/[locale]/layout.tsx).
   experimental: { globalNotFound: true },
   images: {
-    formats: ["image/avif", "image/webp"],
+    // Never Vercel's metered Image Optimization (/_next/image): the site's own photographs
+    // are resized at build time (scripts/optimize-images.mjs), news uploads by their own
+    // route; see src/lib/images/loader.ts.
+    loader: "custom",
+    loaderFile: "./src/lib/images/loader.ts",
     // Media of the latest Instagram/Facebook posts (Meta Graph API, see src/lib/social).
     remotePatterns: [
       { protocol: "https", hostname: "**.cdninstagram.com" },

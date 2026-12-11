@@ -6,3 +6,6 @@ next-env.d.ts
 .vercel
 .env*.local
 .DS_Store
+
+# Responsive image variants, made at build time (scripts/optimize-images.mjs)
+/public/images/_opt
