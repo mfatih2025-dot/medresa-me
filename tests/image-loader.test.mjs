@@ -35,3 +35,35 @@ test("every width any photograph can ask for was generated (after a build)", { s
     }
   }
 });
+
+test("/api/news/media/<id>?w= resizes a published upload to that width; unknown widths and unpublished ids are 404", async () => {
+  const sharp = (await import("sharp")).default;
+  const id = "4dfee33b-d295-46e4-9969-79b0940bfab8";
+  const original = await sharp({ create: { width: 1536, height: 2048, channels: 3, background: "#2a6" } }).webp({ lossless: true }).toBuffer();
+  const route = moduleLoader({
+    "./manifest.json": manifest,
+    "@/lib/images/manifest.json": manifest,
+    "@/server/public/news": {
+      publishedNews: async () => [{ snapshot: { photos: [{ src: `/api/news/media/${id}` }] } }],
+      publicNewsRequest: async (path) => path.startsWith("/rest/")
+        ? new Response(JSON.stringify([{ bucket: "medresa-news-preview", object_path: `images/${id}.webp`, mime: "image/webp" }]))
+        : new Response(original),
+    },
+  })("src/app/api/news/media/[id]/route");
+  const get = (q, which = id) => route.GET(new Request(`http://x/api/news/media/${which}${q}`), { params: Promise.resolve({ id: which }) });
+
+  const resized = await get("?w=640");
+  assert.equal(resized.status, 200);
+  assert.equal(resized.headers.get("content-type"), "image/webp");
+  assert.match(resized.headers.get("cache-control"), /public.*s-maxage=3600/);
+  const meta = await sharp(Buffer.from(await resized.arrayBuffer())).metadata();
+  assert.deepEqual([meta.width, meta.height], [640, 853]);
+
+  const asIs = await get("");
+  assert.equal(asIs.status, 200);
+  assert.match(asIs.headers.get("cache-control"), /no-store/);
+  assert.equal((await asIs.arrayBuffer()).byteLength, original.length);
+
+  assert.equal((await get("?w=641")).status, 404);
+  assert.equal((await get("?w=640", "b80440f4-690f-4688-b104-a2de34eb0524")).status, 404);
+});
